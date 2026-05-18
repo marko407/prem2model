@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premier II — Return Simulator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: #f5f5f0; color: #1a1a2e; min-height: 100vh; padding: 32px 24px; }
+  .container { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: #6b7280; margin-bottom: 24px; }
+  .tabs { display: flex; gap: 0; margin-bottom: 24px; border: 0.5px solid #e0ddd6; border-radius: 8px; overflow: hidden; width: fit-content; }
+  .tab { padding: 8px 20px; font-size: 13px; cursor: pointer; background: #fff; border: none; color: #6b7280; }
+  .tab.active { background: #1a1a2e; color: #fff; }
+  .stats { display: grid; gap: 10px; margin-bottom: 20px; }
+  .stats-4 { grid-template-columns: repeat(4, 1fr); }
+  .stats-5 { grid-template-columns: repeat(5, 1fr); }
+  .stat { background: #fff; border: 0.5px solid #e0ddd6; border-radius: 10px; padding: 14px; text-align: center; }
+  .stat.highlight { border-color: #0066cc; background: #f0f6ff; }
+  .stat-label { font-size: 11px; color: #6b7280; margin-bottom: 4px; }
+  .stat-val { font-size: 22px; font-weight: 500; }
+  .panels { display: grid; gap: 16px; margin-bottom: 16px; }
+  .panels.three-col { grid-template-columns: 1fr 1fr 1fr; }
+  .panels.two-col { grid-template-columns: 1fr 1fr; }
+  .panels.one-col { grid-template-columns: 1fr; }
+  .card { background: #fff; border: 0.5px solid #e0ddd6; border-radius: 12px; padding: 18px; }
+  .card.accent { border-color: #0066cc; }
+  .card-label { font-size: 10px; font-weight: 500; letter-spacing: 0.15em; text-transform: uppercase; color: #0066cc; margin-bottom: 14px; }
+  .card-label.green { color: #0a6e3f; }
+  .slider-row { margin-bottom: 12px; }
+  .slider-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+  .slider-header span:first-child { color: #6b7280; }
+  input[type=range] { width: 100%; height: 4px; border-radius: 2px; background: #e0ddd6; outline: none; -webkit-appearance: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #0066cc; cursor: pointer; }
+  select { width: 100%; font-size: 12px; padding: 6px 8px; border: 0.5px solid #e0ddd6; border-radius: 6px; background: #fff; color: #1a1a2e; cursor: pointer; outline: none; }
+  .info-box { margin-top: 10px; padding: 8px 10px; background: #f5f5f0; border-radius: 7px; font-size: 11px; color: #6b7280; line-height: 1.5; }
+  .info-box.blue { background: #f0f6ff; }
+  .info-box.green { background: #f0faf5; }
+  .chart-card { background: #fff; border: 0.5px solid #e0ddd6; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .chart-title { font-size: 10px; font-weight: 500; letter-spacing: 0.15em; text-transform: uppercase; color: #6b7280; }
+  button { font-size: 12px; padding: 7px 16px; border: 0.5px solid #e0ddd6; border-radius: 6px; background: #fff; color: #1a1a2e; cursor: pointer; }
+  button:hover { background: #f5f5f0; }
+  .prob-grid { display: grid; gap: 8px; margin-top: 14px; }
+  .prob-grid-6 { grid-template-columns: repeat(6, 1fr); }
+  .prob-grid-5 { grid-template-columns: repeat(5, 1fr); }
+  .prob-cell { text-align: center; padding: 10px 4px; background: #f5f5f0; border-radius: 8px; }
+  .prob-cell .target { font-size: 10px; color: #6b7280; margin-bottom: 3px; }
+  .prob-cell .pval { font-size: 18px; font-weight: 500; }
+  .legend { display: flex; gap: 14px; margin-top: 10px; font-size: 11px; color: #6b7280; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+  .compare-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 0.5px solid #f0ede8; font-size: 12px; }
+  .compare-row:last-child { border-bottom: none; }
+  .benchmark-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 0.5px solid #f0ede8; font-size: 12px; }
+  .benchmark-row:last-child { border-bottom: none; }
+  .footer { font-size: 10px; color: #9ca3af; line-height: 1.6; margin-top: 16px; padding: 12px 16px; background: #fff; border: 0.5px solid #e0ddd6; border-radius: 10px; }
+  .confidential { text-align: center; font-size: 10px; color: #9ca3af; margin-top: 20px; letter-spacing: 0.1em; }
+  .hidden { display: none; }
+  .badge { display: inline-block; font-size: 9px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; margin-left: 6px; vertical-align: middle; }
+  .badge-blue { background: #e0eeff; color: #0066cc; }
+  .badge-green { background: #e0f5ea; color: #0a6e3f; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Premier II — Return Simulator</h1>
+  <p class="subtitle">Interactive model · Carta Q4 2025 benchmarks · 50,000 Monte Carlo simulations · For qualified LP use only</p>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchMode('hybrid')">70/30 Hybrid</button>
+    <button class="tab" onclick="switchMode('coinvest')">+ LP co-investment</button>
+    <button class="tab" onclick="switchMode('fof')">Pure FoF only</button>
+    <button class="tab" onclick="switchMode('benchmark')">Carta benchmarks</button>
+  </div>
+
+  <!-- HYBRID VIEW -->
+  <div id="hybrid-view">
+    <div class="stats stats-4">
+      <div class="stat"><div class="stat-label">Median blended TVPI</div><div class="stat-val" id="h-median">—</div></div>
+      <div class="stat"><div class="stat-label">P(≥5x blended)</div><div class="stat-val" id="h-p5">—</div></div>
+      <div class="stat"><div class="stat-label">FoF sleeve net</div><div class="stat-val" id="h-fof">—</div></div>
+      <div class="stat"><div class="stat-label">Satellite contribution</div><div class="stat-val" id="h-sat-c">—</div></div>
+    </div>
+    <div class="panels two-col">
+      <div class="card">
+        <div class="card-label">FoF sleeve — manager mix (70%)</div>
+        <div class="slider-row"><div class="slider-header"><span>Top decile funds</span><span id="h-td-val">3</span></div><input type="range" min="0" max="10" value="3" id="h-td" oninput="updateHybrid()"></div>
+        <div class="slider-row"><div class="slider-header"><span>Top quartile funds</span><span id="h-tq-val">5</span></div><input type="range" min="0" max="12" value="5" id="h-tq" oninput="updateHybrid()"></div>
+        <div class="slider-row"><div class="slider-header"><span>Average funds</span><span id="h-av-val">12</span></div><input type="range" min="0" max="15" value="12" id="h-av" oninput="updateHybrid()"></div>
+        <div class="slider-row" style="margin-top:12px;"><div class="slider-header" style="margin-bottom:6px;"><span>Vintage assumption</span></div>
+          <select id="h-vintage" onchange="updateHybrid()">
+            <option value="optimistic">Optimistic — 2017 best (90th: 5.54x)</option>
+            <option value="realistic" selected>Realistic — blended 2018-2021 (90th: ~3.5x)</option>
+            <option value="conservative">Conservative — 2021-2022 (90th: ~1.9x)</option>
+          </select>
+        </div>
+        <div class="info-box">Total funds: <strong id="h-total">20</strong> · FoF net: <strong id="h-fof-calc">—</strong> · after Premier II 1%/10%</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Satellite sleeve — 6 positions (30%)</div>
+        <div class="slider-row"><div class="slider-header"><span>Target avg gross return</span><span id="h-sat-val">10x</span></div><input type="range" min="3" max="25" value="10" id="h-sat" oninput="updateHybrid()"></div>
+        <div class="slider-row"><div class="slider-header"><span>SPV carry (if applicable)</span><span id="h-spv-val">0%</span></div><input type="range" min="0" max="25" step="5" value="0" id="h-spv" oninput="updateHybrid()"></div>
+        <div class="slider-row" style="margin-top:12px;"><div class="slider-header" style="margin-bottom:6px;"><span>Selection edge</span></div>
+          <select id="h-edge" onchange="updateHybrid()">
+            <option value="none">None — pure base rates</option>
+            <option value="modest" selected>Modest — Premier I observed edge</option>
+            <option value="strong">Strong — validated GP relationships</option>
+          </select>
+        </div>
+        <div class="info-box">Satellite net to LP: <strong id="h-sat-net">—</strong> · Contribution: <strong id="h-sat-contrib">—</strong></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">Monte Carlo — 50,000 simulations · blended TVPI distribution</span><button onclick="runHybrid()">Run simulation</button></div>
+      <div style="position:relative;width:100%;height:200px;"><canvas id="h-chart"></canvas></div>
+      <div class="legend"><span><span class="legend-dot" style="background:#185FA5;"></span>Below 5x</span><span><span class="legend-dot" style="background:#1D9E75;"></span>At or above 5x</span></div>
+      <div class="prob-grid prob-grid-6" id="h-probs"></div>
+    </div>
+  </div>
+
+  <!-- LP CO-INVESTMENT VIEW -->
+  <div id="coinvest-view" class="hidden">
+    <div class="stats stats-5">
+      <div class="stat"><div class="stat-label">Premier II median TVPI</div><div class="stat-val" id="c-fund-tvpi">—</div></div>
+      <div class="stat highlight"><div class="stat-label">LP total median return</div><div class="stat-val" id="c-total-median">—</div></div>
+      <div class="stat highlight"><div class="stat-label">LP total P(≥5x)</div><div class="stat-val" id="c-p5">—</div></div>
+      <div class="stat"><div class="stat-label">Co-invest net TVPI</div><div class="stat-val" id="c-coinvest-tvpi">—</div></div>
+      <div class="stat"><div class="stat-label">Carry saving (0% vs 10%)</div><div class="stat-val" id="c-saving">—</div></div>
+    </div>
+    <div class="panels three-col">
+      <div class="card">
+        <div class="card-label">FoF sleeve (70% of fund)</div>
+        <div class="slider-row"><div class="slider-header"><span>Top decile funds</span><span id="c-td-val">3</span></div><input type="range" min="0" max="10" value="3" id="c-td" oninput="updateCoinvest()"></div>
+        <div class="slider-row"><div class="slider-header"><span>Top quartile funds</span><span id="c-tq-val">5</span></div><input type="range" min="0" max="12" value="5" id="c-tq" oninput="updateCoinvest()"></div>
+        <div class="slider-row"><div class="slider-header"><span>Average funds</span><span id="c-av-val">12</span></div><input type="range" min="0" max="15" value="12" id="c-av" oninput="updateCoinvest()"></div>
+        <div class="slider-row" style="margin-top:10px;"><select id="c-vintage" onchange="updateCoinvest()">
+          <option value="optimistic">Optimistic vintage (2017)</option>
+          <option value="realistic" selected>Realistic vintage (blended)</option>
+          <option value="conservative">Conservative (2021-2022)</option>
+        </select></div>
+        <div class="info-box">FoF net: <strong id="c-fof-net">—</strong></div>
+      </div>
+      <div class="card">
+        <div class="card-label">Satellite sleeve (30% of fund)</div>
+        <div class="slider-row"><div class="slider-header"><span>Target avg gross return</span><span id="c-sat-val">10x</span></div><input type="range" min="3" max="25" value="10" id="c-sat" oninput="updateCoinvest()"></div>
+        <div class="slider-row"><div class="slider-header"><span>Selection edge</span></div>
+          <select id="c-edge" onchange="updateCoinvest()" style="margin-top:4px;">
+            <option value="none">None</option>
+            <option value="modest" selected>Modest — Premier I edge</option>
+            <option value="strong">Strong</option>
+          </select>
+        </div>
+        <div class="info-box">Satellite net (no SPV carry): <strong id="c-sat-net">—</strong> · Fund blended: <strong id="c-fund-blended">—</strong></div>
+      </div>
+      <div class="card accent">
+        <div class="card-label green">LP co-investment sleeve <span class="badge badge-green">New</span></div>
+        <div class="slider-row"><div class="slider-header"><span>LP fund commitment ($K)</span><span id="c-lp-commit-val">250</span></div><input type="range" min="100" max="1000" step="50" value="250" id="c-lp-commit" oninput="updateCoinvest()"></div>
+        <div class="slider-row"><div class="slider-header"><span>LP co-invest amount ($K)</span><span id="c-coinvest-val">100</span></div><input type="range" min="0" max="500" step="25" value="100" id="c-coinvest" oninput="updateCoinvest()"></div>
+        <div class="slider-row"><div class="slider-header"><span>Co-invest carry</span><span id="c-carry-val">0%</span></div><input type="range" min="0" max="10" step="10" value="0" id="c-carry" oninput="updateCoinvest()"></div>
+        <div class="info-box blue">
+          Same gross return as satellite sleeve · direct to cap table · no SPV layer<br>
+          <strong id="c-carry-note">0% carry: LP keeps full upside on co-investment</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">LP total return comparison — fund only vs fund + co-investment · 50,000 simulations</span><button onclick="runCoinvest()">Run simulation</button></div>
+      <div style="position:relative;width:100%;height:220px;"><canvas id="c-chart"></canvas></div>
+      <div class="legend">
+        <span><span class="legend-dot" style="background:#185FA5;"></span>Fund only (Premier II)</span>
+        <span><span class="legend-dot" style="background:#1D9E75;"></span>Fund + co-investment (0% carry)</span>
+        <span><span class="legend-dot" style="background:#e8a000;"></span>Fund + co-investment (10% carry)</span>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">LP total capital — probability of hitting target</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;">
+        <div>
+          <p style="font-size:11px;color:#6b7280;margin-bottom:8px;">Fund only (Premier II)</p>
+          <div class="prob-grid prob-grid-5" id="c-probs-fund"></div>
+        </div>
+        <div>
+          <p style="font-size:11px;color:#0a6e3f;margin-bottom:8px;">Fund + co-invest (0% carry)</p>
+          <div class="prob-grid prob-grid-5" id="c-probs-0"></div>
+        </div>
+        <div>
+          <p style="font-size:11px;color:#e8a000;margin-bottom:8px;">Fund + co-invest (10% carry)</p>
+          <div class="prob-grid prob-grid-5" id="c-probs-10"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PURE FOF VIEW -->
+  <div id="fof-view" class="hidden">
+    <div class="stats stats-4">
+      <div class="stat"><div class="stat-label">Median FoF TVPI</div><div class="stat-val" id="f-median">—</div></div>
+      <div class="stat"><div class="stat-label">P(≥3x net)</div><div class="stat-val" id="f-p3">—</div></div>
+      <div class="stat"><div class="stat-label">Weighted net TVPI</div><div class="stat-val" id="f-net">—</div></div>
+      <div class="stat"><div class="stat-label">7/7/6 best-case ceiling</div><div class="stat-val" id="f-ceil">—</div></div>
+    </div>
+    <div class="panels one-col">
+      <div class="card">
+        <div class="card-label">Fund of funds only — no satellite sleeve</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;">
+          <div>
+            <div class="slider-row"><div class="slider-header"><span>Top decile funds</span><span id="f-td-val">3</span></div><input type="range" min="0" max="10" value="3" id="f-td" oninput="updateFoF()"></div>
+            <div class="slider-row"><div class="slider-header"><span>Top quartile funds</span><span id="f-tq-val">5</span></div><input type="range" min="0" max="12" value="5" id="f-tq" oninput="updateFoF()"></div>
+            <div class="slider-row"><div class="slider-header"><span>Average funds</span><span id="f-av-val">12</span></div><input type="range" min="0" max="15" value="12" id="f-av" oninput="updateFoF()"></div>
+          </div>
+          <div>
+            <div class="slider-row"><div class="slider-header" style="margin-bottom:6px;"><span>Vintage assumption</span></div>
+              <select id="f-vintage" onchange="updateFoF()">
+                <option value="optimistic">Optimistic — 2017 best (5.54x 90th)</option>
+                <option value="realistic" selected>Realistic — blended 2018-2021</option>
+                <option value="conservative">Conservative — 2021-2022</option>
+              </select>
+            </div>
+            <div class="slider-row" style="margin-top:12px;"><div class="slider-header" style="margin-bottom:6px;"><span>FoF fee layer</span></div>
+              <select id="f-fees" onchange="updateFoF()">
+                <option value="none">No FoF fees (Premier I model)</option>
+                <option value="premier" selected>Premier II 1%/10%</option>
+                <option value="standard">Standard FoF 1.5%/15%</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <div class="info-box" style="height:100%;">
+              Total funds: <strong id="f-total">20</strong><br>
+              Weighted gross: <strong id="f-gross">—</strong><br>
+              Net after fees: <strong id="f-net-calc">—</strong><br><br>
+              Pitchbook FoF average: <strong>2.0x net</strong><br>
+              Carta best ever (2017, 90th): <strong>5.54x</strong><br>
+              7/7/6 ceiling (best vintage): <strong id="f-776">—</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><span class="chart-title">Monte Carlo — pure FoF · 50,000 simulations</span><button onclick="runFoF()">Run simulation</button></div>
+      <div style="position:relative;width:100%;height:200px;"><canvas id="f-chart"></canvas></div>
+      <div class="legend"><span><span class="legend-dot" style="background:#185FA5;"></span>Below 3x</span><span><span class="legend-dot" style="background:#1D9E75;"></span>At or above 3x</span></div>
+      <div class="prob-grid prob-grid-6" id="f-probs"></div>
+    </div>
+  </div>
+
+  <!-- BENCHMARK VIEW -->
+  <div id="benchmark-view" class="hidden">
+    <div class="panels two-col">
+      <div class="card">
+        <div class="card-label">Carta Q4 2025 · $1M–$10M · net TVPI</div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead><tr style="background:#1a1a2e;color:#fff;">
+            <th style="padding:7px 8px;text-align:left;font-weight:500;">Vintage</th>
+            <th style="padding:7px 8px;text-align:center;font-weight:500;">25th</th>
+            <th style="padding:7px 8px;text-align:center;font-weight:500;">50th</th>
+            <th style="padding:7px 8px;text-align:center;font-weight:500;">75th</th>
+            <th style="padding:7px 8px;text-align:center;font-weight:500;">90th</th>
+          </tr></thead>
+          <tbody id="carta-table"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-label">7/7/6 model vs original claim</div>
+        <div class="benchmark-row"><span style="color:#6b7280;">Top decile (7 · 90th pct · 5.54x)</span><span>35% × 5.54x = 1.94x</span></div>
+        <div class="benchmark-row"><span style="color:#6b7280;">Top quartile (7 · 75th pct · 2.98x)</span><span>35% × 2.98x = 1.04x</span></div>
+        <div class="benchmark-row"><span style="color:#6b7280;">Average (6 · 50th pct · 2.06x)</span><span>30% × 2.06x = 0.62x</span></div>
+        <div class="benchmark-row" style="font-weight:500;"><span>Weighted gross (best vintage)</span><span>3.60x</span></div>
+        <div class="benchmark-row" style="font-weight:500;color:#185FA5;"><span>After Premier II 1%/10%</span><span>~3.24x net</span></div>
+        <div class="benchmark-row" style="font-weight:500;color:#c0392b;"><span>Original model claimed</span><span>4.77x ✗</span></div>
+        <div class="benchmark-row" style="font-weight:500;color:#c0392b;"><span>P(achieving 7/7/6 mix)</span><span>~0.05–0.5%</span></div>
+        <div class="info-box">Premier I actual: 3 top decile · 5–6 top quartile · 10–11 average. Genuinely above base rates — not 7/7/6.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">FoF returns anchored to Carta Q4 2025 $1M–$10M benchmark data, net of underlying fund 2%/20% fees. Satellite and co-investment returns drawn from venture base rate distributions with selection adjustment. All figures net of applicable fee layers. Monte Carlo: 50,000 independent simulations per run. Illustrative only — not a forecast or guarantee of future performance. LP co-investment sleeve models direct participation alongside Premier II satellite positions at identical underlying return assumptions.</div>
+  <div class="confidential">DECILE CAPITAL PREMIER II · STRICTLY CONFIDENTIAL · FOR QUALIFIED LP USE ONLY</div>
+</div>
+
+<script>
+const VINTAGE = {
+  optimistic:   {td:5.54,tq:2.98,av:2.06},
+  realistic:    {td:3.50,tq:2.20,av:1.60},
+  conservative: {td:1.95,tq:1.35,av:1.03}
+};
+const EDGE = {
+  none:   [0.50,0.30,0.15,0.04,0.01],
+  modest: [0.42,0.30,0.18,0.07,0.03],
+  strong: [0.32,0.28,0.22,0.12,0.06]
+};
+const SAT_RANGES = [[0,1],[1,3],[3,10],[10,30],[30,100]];
+const CARTA = [
+  {v:'2017',p25:1.41,p50:2.06,p75:3.18,p90:5.54},
+  {v:'2018',p25:1.32,p50:1.88,p75:2.75,p90:4.50},
+  {v:'2019',p25:0.99,p50:1.21,p75:2.19,p90:5.42},
+  {v:'2020',p25:0.92,p50:1.14,p75:2.04,p90:3.08},
+  {v:'2021',p25:0.84,p50:1.03,p75:1.35,p90:1.95},
+  {v:'2022',p25:0.88,p50:1.03,p75:1.28,p90:1.86},
+  {v:'2023',p25:0.88,p50:0.98,p75:1.12,p90:1.62},
+  {v:'2024',p25:0.84,p50:0.91,p75:1.02,p90:1.18},
+];
+
+let hChart=null, fChart=null, cChart=null;
+
+function lu(lo,hi){if(lo<=0)return Math.random()*hi;return Math.exp(Math.random()*(Math.log(hi)-Math.log(lo))+Math.log(lo));}
+function drawSat(probs){const r=Math.random();let c=0;for(let i=0;i<probs.length;i++){c+=probs[i];if(r<c)return lu(SAT_RANGES[i][0],SAT_RANGES[i][1]);}return lu(30,100);}
+function satNetCalc(gross,spvCarry,coinvestCarry){
+  const afterSpv=gross>1?gross-(gross-1)*(spvCarry/100):gross;
+  const afterCarry=afterSpv>1?afterSpv-(afterSpv-1)*(coinvestCarry/100):afterSpv;
+  return Math.max(afterCarry-0.05,0);
+}
+function fofNetCalc(td,tq,av,vintage,feeKey){
+  const v=VINTAGE[vintage],total=td+tq+av;
+  if(!total)return 0;
+  const gross=(td*v.td+tq*v.tq+av*v.av)/total;
+  if(feeKey==='none')return Math.max(gross,0);
+  const carry=feeKey==='standard'?0.15:0.10;
+  const mgmt=feeKey==='standard'?0.15:0.10;
+  return Math.max(gross-(gross>1?(gross-1)*carry:0)-mgmt,0);
+}
+function makeChart(id,datasets,existing,threshold,colors){
+  const buckets=[0,1.5,2,2.5,3,3.5,4,4.5,5,6,8,15];
+  const labels=['0–1.5x','1.5–2x','2–2.5x','2.5–3x','3–3.5x','3.5–4x','4–4.5x','4.5–5x','5–6x','6–8x','8x+'];
+  const N=datasets[0].length;
+  const chartData=datasets.map((res,di)=>{
+    const d=[];
+    for(let i=0;i<buckets.length-1;i++)d.push(+(res.filter(r=>r>=buckets[i]&&r<buckets[i+1]).length/N*100).toFixed(1));
+    d.push(+(res.filter(r=>r>=15).length/N*100).toFixed(1));
+    return d;
+  });
+  if(existing)existing.destroy();
+  return new Chart(document.getElementById(id),{
+    type:'bar',
+    data:{labels,datasets:chartData.map((d,i)=>({data:d,backgroundColor:colors[i],borderWidth:0,borderRadius:2,barPercentage:0.8,categoryPercentage:datasets.length>1?0.6:0.8}))},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw.toFixed(1)}%`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:10},color:'#6b7280',maxRotation:30}},
+        y:{grid:{color:'rgba(0,0,0,0.06)'},ticks:{font:{size:10},color:'#6b7280',callback:v=>v+'%'}}
+      }}
+  });
+}
+function makeProbs(id,results,N,targets,color){
+  document.getElementById(id).innerHTML=targets.map(t=>{
+    const p=(results.filter(r=>r>=t).length/N*100).toFixed(1);
+    const c=parseFloat(p)>=20?'#0a6e3f':parseFloat(p)>=10?'#185FA5':'#c0392b';
+    return `<div class="prob-cell"><div class="target">≥${t}x</div><div class="pval" style="color:${c}">${p}%</div></div>`;
+  }).join('');
+}
+
+function switchMode(mode){
+  ['hybrid','coinvest','fof','benchmark'].forEach(m=>document.getElementById(m+'-view').classList.toggle('hidden',m!==mode));
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['hybrid','coinvest','fof','benchmark'][i]===mode));
+  if(mode==='benchmark')buildCartaTable();
+}
+function buildCartaTable(){
+  document.getElementById('carta-table').innerHTML=CARTA.map((r,i)=>`<tr style="background:${i%2?'#f5f5f0':'#fff'}">
+    <td style="padding:6px 8px;font-weight:500;">${r.v}</td>
+    <td style="padding:6px 8px;text-align:center;">${r.p25}x</td>
+    <td style="padding:6px 8px;text-align:center;">${r.p50}x</td>
+    <td style="padding:6px 8px;text-align:center;">${r.p75}x</td>
+    <td style="padding:6px 8px;text-align:center;font-weight:500;color:${r.p90>=4?'#0a6e3f':'#185FA5'}">${r.p90}x</td>
+  </tr>`).join('');
+}
+
+function updateHybrid(){
+  const td=+document.getElementById('h-td').value,tq=+document.getElementById('h-tq').value,av=+document.getElementById('h-av').value;
+  const satG=+document.getElementById('h-sat').value,spv=+document.getElementById('h-spv').value;
+  const vintage=document.getElementById('h-vintage').value;
+  document.getElementById('h-td-val').textContent=td;document.getElementById('h-tq-val').textContent=tq;document.getElementById('h-av-val').textContent=av;
+  document.getElementById('h-sat-val').textContent=satG+'x';document.getElementById('h-spv-val').textContent=spv+'%';
+  document.getElementById('h-total').textContent=td+tq+av;
+  const fof=fofNetCalc(td,tq,av,vintage,'premier');
+  const satNet=satNetCalc(satG,spv,0);
+  document.getElementById('h-fof-calc').textContent=fof.toFixed(2)+'x';
+  document.getElementById('h-fof').textContent=fof.toFixed(2)+'x';
+  document.getElementById('h-sat-net').textContent=satNet.toFixed(2)+'x';
+  document.getElementById('h-sat-contrib').textContent=(satNet*0.30).toFixed(2)+'x';
+  document.getElementById('h-sat-c').textContent=(satNet*0.30).toFixed(2)+'x';
+  document.getElementById('h-median').textContent='~'+(fof*0.70+satNet*0.30).toFixed(2)+'x';
+}
+
+function updateFoF(){
+  const td=+document.getElementById('f-td').value,tq=+document.getElementById('f-tq').value,av=+document.getElementById('f-av').value;
+  const vintage=document.getElementById('f-vintage').value,fees=document.getElementById('f-fees').value;
+  const v=VINTAGE[vintage],total=td+tq+av;
+  document.getElementById('f-td-val').textContent=td;document.getElementById('f-tq-val').textContent=tq;document.getElementById('f-av-val').textContent=av;
+  document.getElementById('f-total').textContent=total;
+  const gross=total?(td*v.td+tq*v.tq+av*v.av)/total:0;
+  const net=fofNetCalc(td,tq,av,vintage,fees);
+  document.getElementById('f-gross').textContent=gross.toFixed(2)+'x';
+  document.getElementById('f-net-calc').textContent=net.toFixed(2)+'x';
+  document.getElementById('f-net').textContent=net.toFixed(2)+'x';
+  document.getElementById('f-776').textContent=fofNetCalc(7,7,6,'optimistic',fees).toFixed(2)+'x';
+  document.getElementById('f-ceil').textContent=fofNetCalc(7,7,6,'optimistic',fees).toFixed(2)+'x';
+  document.getElementById('f-median').textContent='~'+net.toFixed(2)+'x';
+}
+
+function updateCoinvest(){
+  const td=+document.getElementById('c-td').value,tq=+document.getElementById('c-tq').value,av=+document.getElementById('c-av').value;
+  const satG=+document.getElementById('c-sat').value;
+  const vintage=document.getElementById('c-vintage').value;
+  const lpCommit=+document.getElementById('c-lp-commit').value;
+  const coinvest=+document.getElementById('c-coinvest').value;
+  const carry=+document.getElementById('c-carry').value;
+  document.getElementById('c-td-val').textContent=td;document.getElementById('c-tq-val').textContent=tq;document.getElementById('c-av-val').textContent=av;
+  document.getElementById('c-sat-val').textContent=satG+'x';
+  document.getElementById('c-lp-commit-val').textContent=lpCommit;
+  document.getElementById('c-coinvest-val').textContent=coinvest;
+  document.getElementById('c-carry-val').textContent=carry+'%';
+  const fof=fofNetCalc(td,tq,av,vintage,'premier');
+  const satNet=satNetCalc(satG,0,0);
+  const fundBlended=fof*0.70+satNet*0.30;
+  document.getElementById('c-fof-net').textContent=fof.toFixed(2)+'x';
+  document.getElementById('c-fund-blended').textContent=fundBlended.toFixed(2)+'x';
+  document.getElementById('c-fund-tvpi').textContent='~'+fundBlended.toFixed(2)+'x';
+  const coinvestNet=satNetCalc(satG,0,carry);
+  document.getElementById('c-coinvest-tvpi').textContent='~'+coinvestNet.toFixed(2)+'x';
+  const totalCapital=lpCommit+coinvest;
+  const totalReturn=lpCommit*fundBlended+coinvest*coinvestNet;
+  const totalTVPI=totalCapital?totalReturn/totalCapital:0;
+  document.getElementById('c-total-median').textContent='~'+totalTVPI.toFixed(2)+'x';
+  const satNet0=satNetCalc(satG,0,0);
+  const satNet10=satNetCalc(satG,0,10);
+  const saving=coinvest*(satNet0-satNet10);
+  document.getElementById('c-saving').textContent='$'+Math.round(saving).toLocaleString();
+  document.getElementById('c-carry-note').textContent=carry===0?'0% carry: LP keeps full upside on co-investment':'10% carry: Premier II earns on co-investment profits';
+}
+
+function runHybrid(){
+  const td=+document.getElementById('h-td').value,tq=+document.getElementById('h-tq').value,av=+document.getElementById('h-av').value;
+  const vintage=document.getElementById('h-vintage').value,spv=+document.getElementById('h-spv').value;
+  const probs=EDGE[document.getElementById('h-edge').value];
+  const v=VINTAGE[vintage];const N=50000;const results=[];
+  for(let i=0;i<N;i++){
+    const total=td+tq+av;let fG=0;
+    if(total>0){let s=0;for(let j=0;j<td;j++)s+=lu(v.tq,v.td*1.3);for(let j=0;j<tq;j++)s+=lu(v.av,v.tq*1.2);for(let j=0;j<av;j++)s+=lu(Math.max(v.av*0.6,0.5),v.av*1.3);fG=s/total;}
+    const fN=Math.max(fG-(fG>1?(fG-1)*0.10:0)-0.10,0);
+    let sS=0;for(let j=0;j<6;j++)sS+=drawSat(probs);
+    const sN=satNetCalc(sS/6,spv,0);
+    results.push(fN*0.70+sN*0.30);
+  }
+  results.sort((a,b)=>a-b);
+  document.getElementById('h-median').textContent=results[Math.floor(N/2)].toFixed(2)+'x';
+  document.getElementById('h-p5').textContent=(results.filter(r=>r>=5).length/N*100).toFixed(1)+'%';
+  hChart=makeChart('h-chart',[results],hChart,5,['#185FA5']);
+  makeProbs('h-probs',results,N,[3.0,3.5,4.0,4.5,5.0,5.7]);
+}
+
+function runFoF(){
+  const td=+document.getElementById('f-td').value,tq=+document.getElementById('f-tq').value,av=+document.getElementById('f-av').value;
+  const vintage=document.getElementById('f-vintage').value,fees=document.getElementById('f-fees').value;
+  const v=VINTAGE[vintage];const carry=fees==='standard'?0.15:fees==='premier'?0.10:0;const mgmt=fees==='standard'?0.15:fees==='premier'?0.10:0;
+  const N=50000;const results=[];
+  for(let i=0;i<N;i++){
+    const total=td+tq+av;let gross=0;
+    if(total>0){let s=0;for(let j=0;j<td;j++)s+=lu(v.tq,v.td*1.3);for(let j=0;j<tq;j++)s+=lu(v.av,v.tq*1.2);for(let j=0;j<av;j++)s+=lu(Math.max(v.av*0.6,0.5),v.av*1.3);gross=s/total;}
+    results.push(Math.max(gross-(gross>1?(gross-1)*carry:0)-mgmt,0));
+  }
+  results.sort((a,b)=>a-b);
+  document.getElementById('f-median').textContent=results[Math.floor(N/2)].toFixed(2)+'x';
+  document.getElementById('f-p3').textContent=(results.filter(r=>r>=3).length/N*100).toFixed(1)+'%';
+  fChart=makeChart('f-chart',[results],fChart,3,['#185FA5']);
+  makeProbs('f-probs',results,N,[1.5,2.0,2.5,3.0,3.5,4.0]);
+}
+
+function runCoinvest(){
+  const td=+document.getElementById('c-td').value,tq=+document.getElementById('c-tq').value,av=+document.getElementById('c-av').value;
+  const vintage=document.getElementById('c-vintage').value;
+  const probs=EDGE[document.getElementById('c-edge').value];
+  const lpCommit=+document.getElementById('c-lp-commit').value;
+  const coinvest=+document.getElementById('c-coinvest').value;
+  const v=VINTAGE[vintage];const N=50000;
+  const fundResults=[],total0=[],total10=[];
+
+  for(let i=0;i<N;i++){
+    const tot=td+tq+av;let fG=0;
+    if(tot>0){let s=0;for(let j=0;j<td;j++)s+=lu(v.tq,v.td*1.3);for(let j=0;j<tq;j++)s+=lu(v.av,v.tq*1.2);for(let j=0;j<av;j++)s+=lu(Math.max(v.av*0.6,0.5),v.av*1.3);fG=s/tot;}
+    const fN=Math.max(fG-(fG>1?(fG-1)*0.10:0)-0.10,0);
+    let sS=0;for(let j=0;j<6;j++)sS+=drawSat(probs);
+    const satGross=sS/6;
+    const sN0=satNetCalc(satGross,0,0);
+    const sN10=satNetCalc(satGross,0,10);
+    const fundBlended=fN*0.70+sN0*0.30;
+    fundResults.push(fundBlended);
+    const totalCap=lpCommit+coinvest;
+    total0.push(totalCap?(lpCommit*fundBlended+coinvest*sN0)/totalCap:fundBlended);
+    total10.push(totalCap?(lpCommit*fundBlended+coinvest*sN10)/totalCap:fundBlended);
+  }
+  fundResults.sort((a,b)=>a-b);total0.sort((a,b)=>a-b);total10.sort((a,b)=>a-b);
+
+  document.getElementById('c-fund-tvpi').textContent=fundResults[Math.floor(N/2)].toFixed(2)+'x';
+  document.getElementById('c-total-median').textContent=total0[Math.floor(N/2)].toFixed(2)+'x';
+  document.getElementById('c-p5').textContent=(total0.filter(r=>r>=5).length/N*100).toFixed(1)+'%';
+
+  cChart=makeChart('c-chart',[fundResults,total0,total10],cChart,5,['#185FA5','#1D9E75','#e8a000']);
+  makeProbs('c-probs-fund',fundResults,N,[2.5,3.0,3.5,4.0,5.0]);
+  makeProbs('c-probs-0',total0,N,[2.5,3.0,3.5,4.0,5.0]);
+  makeProbs('c-probs-10',total10,N,[2.5,3.0,3.5,4.0,5.0]);
+}
+
+updateHybrid();updateFoF();updateCoinvest();runHybrid();
+</script>
+</body>
+</html>
